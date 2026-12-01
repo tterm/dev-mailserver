@@ -42,7 +42,6 @@ import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.util.Attribute;
 import io.netty.util.AttributeKey;
 import io.netty.util.CharsetUtil;
-import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -210,7 +209,7 @@ public class POP3Handler extends ChannelInboundHandlerAdapter {
                             if (file.exists() && file.canRead()) {
                                 // TODO replace this expressin
                                 response = new StringBuilder("+OK " + file.length() + "\r\n"
-                                        + FileUtils.readLines(file, CharsetUtil.US_ASCII)
+                                        + Mailboxes.readLines(file)
                                         .stream().collect(Collectors.joining("\r\n"))
                                         + "\r\n.\r\n");
                             } else {
@@ -244,8 +243,7 @@ public class POP3Handler extends ChannelInboundHandlerAdapter {
                                     num = Integer.parseInt(index);
                                     response = new StringBuilder("+OK\r\n");
                                     // Read message headers
-                                    final ListIterator<String> it = FileUtils
-                                        .readLines(file, CharsetUtil.US_ASCII).listIterator();
+                                    final ListIterator<String> it = Mailboxes.readLines(file).listIterator();
                                     while (it.hasNext()) {
                                         final String line = it.next();
                                         response.append(line).append("\r\n");

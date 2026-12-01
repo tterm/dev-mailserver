@@ -26,6 +26,8 @@
 package com.thomas_termin.devmailserver;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
@@ -41,10 +43,6 @@ import io.netty.handler.codec.string.StringDecoder;
 import io.netty.handler.codec.string.StringEncoder;
 import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.util.CharsetUtil;
-import org.apache.commons.cli.CommandLine;
-import org.apache.commons.cli.DefaultParser;
-import org.apache.commons.cli.HelpFormatter;
-import org.apache.commons.cli.Options;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -97,32 +95,21 @@ public class MailServer {
             System.getProperty("user.dir", System.getProperty("user.home")), ".test-mail-server");
 
         // Parse command line arguments
-        final Options options = new Options();
-        options.addOption("h", "help", false, "This help");
-        options.addOption("s", "smtp-port", true,
-            "SMTP port to listen to");
-        options.addOption("sr", "smtp-redirect", false,
-            "Redirect all incoming messages to sender");
-        options.addOption("p", "pop3-port", true,
-            "POP3 port to listen to");
-        options.addOption("c", "console", false, "Start application in console mode with no GUI");
-        options.addOption("m", "mail-dir", true,
-            "Directory to store mailboxes. Default is " + mailboxesDir.getPath());
-
-        final CommandLine cmdLine;
+        final Map<String, String> cmdLine;
         try {
-            cmdLine = new DefaultParser().parse(options, args);
-        } catch (Exception ex) {
-            new HelpFormatter().printHelp("test-mail-server", options);
+            cmdLine = parseArgs(args);
+        } catch (IllegalArgumentException ex) {
+            System.err.println(ex.getMessage());
+            printHelp(mailboxesDir);
             return;
         }
 
-        if (cmdLine.hasOption("h")) {
-            new HelpFormatter().printHelp("test-mail-server", options);
+        if (cmdLine.containsKey("h")) {
+            printHelp(mailboxesDir);
             return;
         }
 
-        mailboxesDir = new File(cmdLine.getOptionValue("m", mailboxesDir.getPath()));
+        mailboxesDir = new File(cmdLine.getOrDefault("m", mailboxesDir.getPath()));
         if (!mailboxesDir.exists()) {
             if (!mailboxesDir.mkdirs()) {
                 LOGGER.error("Could not create directory '{}'", mailboxesDir.getAbsolutePath());
@@ -130,24 +117,24 @@ public class MailServer {
             }
         }
         INSTANCE = new MailServer(new Mailboxes(mailboxesDir));
-        INSTANCE.redirectToSender = cmdLine.hasOption("sr");
+        INSTANCE.redirectToSender = cmdLine.containsKey("sr");
 
-        int port = Integer.parseInt(cmdLine.getOptionValue("s", "0"));
+        int port = Integer.parseInt(cmdLine.getOrDefault("s", "0"));
         if (port > 0) {
             INSTANCE.startSMTP(port);
         }
 
-        port = Integer.parseInt(cmdLine.getOptionValue("p", "0"));
+        port = Integer.parseInt(cmdLine.getOrDefault("p", "0"));
         if (port > 0) {
             INSTANCE.startPOP3(port);
         }
 
-        if (INSTANCE.smtpChannel == null && INSTANCE.pop3Channel == null && cmdLine.hasOption("c")) {
-            new HelpFormatter().printHelp("test-mail-server", options);
+        if (INSTANCE.smtpChannel == null && INSTANCE.pop3Channel == null && cmdLine.containsKey("c")) {
+            printHelp(mailboxesDir);
             return;
         }
 
-        if (!cmdLine.hasOption("c")) {
+        if (!cmdLine.containsKey("c")) {
             // Start the GUI
             Application.launch(Application.class, args);
         } else {
@@ -161,6 +148,77 @@ public class MailServer {
                 INSTANCE.pop3Channel.closeFuture().sync();
             }
         }
+    }
+
+    /** Supported options: short name, long name, takes a value, description. */
+    private static final String[][] OPTIONS = {
+        {"h", "help", "false", "This help"},
+        {"s", "smtp-port", "true", "SMTP port to listen to"},
+        {"sr", "smtp-redirect", "false", "Redirect all incoming messages to sender"},
+        {"p", "pop3-port", "true", "POP3 port to listen to"},
+        {"c", "console", "false", "Start application in console mode with no GUI"},
+        {"m", "mail-dir", "true", "Directory to store mailboxes"},
+    };
+
+    /**
+     * Parses command line arguments.
+     *
+     * @param args command line arguments
+     * @return map of short option name to its value (empty string for flags)
+     * @throws IllegalArgumentException if an option is unknown or misses its value
+     */
+    static Map<String, String> parseArgs(String[] args) {
+        final Map<String, String> result = new HashMap<>();
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            String value = null;
+            final boolean isLong = arg.startsWith("--");
+            if (!isLong && !arg.startsWith("-")) {
+                continue; // not an option (ignored, may be consumed by the GUI)
+            }
+            String name = arg.substring(isLong ? 2 : 1);
+            final int eq = name.indexOf('=');
+            if (eq >= 0) {
+                value = name.substring(eq + 1);
+                name = name.substring(0, eq);
+            }
+            String[] option = null;
+            for (String[] candidate : OPTIONS) {
+                if (name.equals(candidate[isLong ? 1 : 0])) {
+                    option = candidate;
+                    break;
+                }
+            }
+            if (option == null) {
+                throw new IllegalArgumentException("Unrecognized option: " + arg);
+            }
+            if (Boolean.parseBoolean(option[2])) {
+                if (value == null) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing argument for option: " + arg);
+                    }
+                    value = args[++i];
+                }
+            } else {
+                value = "";
+            }
+            result.put(option[0], value);
+        }
+        return result;
+    }
+
+    private static void printHelp(File defaultMailDir) {
+        final StringBuilder sb = new StringBuilder("usage: test-mail-server\n");
+        for (String[] o : OPTIONS) {
+            final String arg = Boolean.parseBoolean(o[2]) ? " <arg>" : "";
+            String line = String.format(" -%s,--%s%s", o[0], o[1], arg);
+            sb.append(String.format("%-28s %s", line, o[3]));
+            if (o[0].equals("m")) {
+                sb.append(". Default is ").append(defaultMailDir.getPath());
+            }
+            sb.append('\n');
+        }
+        System.out.print(sb);
     }
 
     /**

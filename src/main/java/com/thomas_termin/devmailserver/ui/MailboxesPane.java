@@ -36,7 +36,6 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
-import org.apache.commons.io.FileUtils;
 import com.thomas_termin.devmailserver.MailServer;
 import com.thomas_termin.devmailserver.Mailboxes;
 import com.thomas_termin.devmailserver.event.MailboxEvent;
@@ -132,7 +131,7 @@ public class MailboxesPane extends BorderPane {
             if (file.exists()) {
                 CompletableFuture.supplyAsync(() -> {
                     try {
-                        return String.join("\n", FileUtils.readLines(file, CharsetUtil.US_ASCII));
+                        return String.join("\n", Mailboxes.readLines(file));
                     } catch (IOException ex) {
                         throw new RuntimeException(ex);
                     }

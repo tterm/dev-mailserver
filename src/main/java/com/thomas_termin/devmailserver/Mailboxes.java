@@ -30,16 +30,16 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
-import java.util.Iterator;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -109,9 +109,13 @@ public class Mailboxes {
         final Set<String> mails = new TreeSet<>();
         final File dir = new File(getRoot(), mailbox);
         if (dir.exists() && dir.isDirectory()) {
-            final Iterator<File> iterator = FileUtils.iterateFiles(dir, new String[]{"msg"}, false);
-            while (iterator.hasNext()) {
-                mails.add(iterator.next().getName());
+            final File[] files = dir.listFiles((d, name) -> name.endsWith(".msg"));
+            if (files != null) {
+                for (File file : files) {
+                    if (file.isFile()) {
+                        mails.add(file.getName());
+                    }
+                }
             }
         }
         return mails;
@@ -176,10 +180,21 @@ public class Mailboxes {
         return recipient;
     }
 
+    /**
+     * Reads all lines of an ASCII file. Malformed bytes are replaced instead of causing an error.
+     *
+     * @param file file to read
+     * @return the lines of the file
+     * @throws IOException if the file could not be read
+     */
+    public static List<String> readLines(File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.US_ASCII).lines().collect(Collectors.toList());
+    }
+
     private void copyFile(File source, File dest) {
         try {
             dest.getParentFile().mkdirs();
-            FileUtils.copyFile(source, dest);
+            Files.copy(source.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException ex) {
             LOGGER.error("Could not copy file '{}' to '{}': {}", source, dest, ex.getMessage());
             throw new RuntimeException(ex);
