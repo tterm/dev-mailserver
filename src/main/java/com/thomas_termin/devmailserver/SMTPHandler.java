@@ -160,9 +160,9 @@ public class SMTPHandler extends ChannelInboundHandlerAdapter {
                 return;
             }
         } else {
-            if (message.matches("^(HELO|EHLO).*")) {
+            if (isCommandPrefix(message, "HELO") || isCommandPrefix(message, "EHLO")) {
                 response = "250 OK\r\n";
-            } else if (message.startsWith("MAIL FROM:")) {
+            } else if (isCommandPrefix(message, "MAIL FROM:")) {
                 final String from = message.substring(10).trim();
                 if (from.isEmpty()) {
                     response = "550 no sender given\r\n";
@@ -174,7 +174,7 @@ public class SMTPHandler extends ChannelInboundHandlerAdapter {
                     }
                     response = "250 sender " + state.from + " OK\r\n";
                 }
-            } else if (message.startsWith("RCPT TO:")) {
+            } else if (isCommandPrefix(message, "RCPT TO:")) {
                 String recipient = message.substring(8).trim();
                 if (recipient.isEmpty()) {
                     response = "550 no recipient given\r\n";
@@ -182,7 +182,7 @@ public class SMTPHandler extends ChannelInboundHandlerAdapter {
                     state.to.add(recipient);
                     response = "250 recipient " + recipient + " OK\r\n";
                 }
-            } else if (message.equals("DATA")) {
+            } else if (message.equalsIgnoreCase("DATA")) {
                 if (state.from == null) {
                     response = "550 no sender given\r\n";
                 } else if (state.to.isEmpty()) {
@@ -191,9 +191,9 @@ public class SMTPHandler extends ChannelInboundHandlerAdapter {
                     state.data = true;
                     response = "354 enter mail, end with line containing only \".\"\r\n";
                 }
-            } else if (message.equals("NOOP")) {
+            } else if (message.equalsIgnoreCase("NOOP")) {
                 response = "250 OK\r\n";
-            } else if (message.equals("QUIT")) {
+            } else if (message.equalsIgnoreCase("QUIT")) {
                 response = "221 Closing connection\r\n";
                 closeConnection = true;
             } else {
@@ -207,6 +207,17 @@ public class SMTPHandler extends ChannelInboundHandlerAdapter {
         if (closeConnection) {
             ctx.close();
         }
+    }
+
+    /**
+     * Check whether a line starts with the given SMTP command, ignoring case (RFC 5321, section 2.4).
+     *
+     * @param message line received from the client
+     * @param command command to look for
+     * @return {@code true} if the line starts with the command
+     */
+    private static boolean isCommandPrefix(String message, String command) {
+        return message.regionMatches(true, 0, command, 0, command.length());
     }
 
     /**

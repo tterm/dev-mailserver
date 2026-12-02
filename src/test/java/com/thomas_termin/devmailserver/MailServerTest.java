@@ -25,7 +25,13 @@
 
 package com.thomas_termin.devmailserver;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 import jakarta.mail.Authenticator;
 import jakarta.mail.BodyPart;
@@ -168,5 +174,38 @@ public class MailServerTest {
         assertTrue(bodyPart.getContentType().startsWith("text/plain"));
         assertEquals("Test message", bodyPart.getContent());
         inbox.close(true);
+    }
+
+    @Test
+    public void smtpCommandsAreCaseInsensitiveTest() throws Exception {
+        try (Socket socket = new Socket("127.0.0.1", 2500)) {
+            socket.setSoTimeout(5000);
+            final BufferedReader in = new BufferedReader(
+                new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            final OutputStream out = socket.getOutputStream();
+            assertReply("220", in);
+
+            assertReply("250", in, out, "helo localhost");
+            assertReply("250", in, out, "ehlo localhost");
+            assertReply("250", in, out, "mail from:<case@example.com>");
+            assertReply("250", in, out, "Rcpt To:<case@example.com>");
+            assertReply("354", in, out, "data");
+            assertReply("250", in, out, "Subject: case\r\n\r\nbody\r\n.");
+            assertReply("250", in, out, "nOoP");
+            assertReply("221", in, out, "quit");
+        }
+    }
+
+    private static void assertReply(String code, BufferedReader in, OutputStream out, String command)
+        throws IOException {
+        out.write((command + "\r\n").getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+        assertReply(code, in);
+    }
+
+    private static void assertReply(String code, BufferedReader in) throws IOException {
+        final String reply = in.readLine();
+        assertNotNull(reply);
+        assertTrue(reply, reply.startsWith(code));
     }
 }
