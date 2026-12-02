@@ -34,7 +34,7 @@ import io.netty.channel.Channel;
 import io.netty.channel.ChannelInboundHandler;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.EventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.DelimiterBasedFrameDecoder;
@@ -58,8 +58,8 @@ public class MailServer {
     private static final Logger LOGGER = LoggerFactory.getLogger(MailServer.class);
     static MailServer INSTANCE; // package visible for testing purpose
     //
-    private final NioEventLoopGroup bossGroup = new DaemonEventLoopGroup("listener-");
-    private final NioEventLoopGroup workerGroup = new DaemonEventLoopGroup("worker-");
+    private final EventLoopGroup bossGroup = new DaemonEventLoopGroup("listener-");
+    private final EventLoopGroup workerGroup = new DaemonEventLoopGroup("worker-");
     private final Mailboxes mailboxes;
     //
     private int smtpPort = 2500;

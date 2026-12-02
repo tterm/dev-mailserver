@@ -28,14 +28,15 @@ package com.thomas_termin.devmailserver;
 
 import java.util.concurrent.ThreadFactory;
 
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 
 /**
- * {@link NioEventLoopGroup} with daemon threads.
+ * NIO {@link MultiThreadIoEventLoopGroup} with daemon threads.
  *
  * @author <a href="mailto:eugene.khrustalev@gmail.com">Eugene Khrustalev</a>
  */
-public class DaemonEventLoopGroup extends NioEventLoopGroup {
+public class DaemonEventLoopGroup extends MultiThreadIoEventLoopGroup {
 
     /**
      * Constructor.
@@ -43,7 +44,7 @@ public class DaemonEventLoopGroup extends NioEventLoopGroup {
      * @param namePrefix threads name prefix
      */
     public DaemonEventLoopGroup(String namePrefix) {
-        super(0, new DaemonThreadFactory(namePrefix));
+        super(0, new DaemonThreadFactory(namePrefix), NioIoHandler.newFactory());
     }
 
     private static class DaemonThreadFactory implements ThreadFactory {
