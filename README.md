@@ -1,6 +1,6 @@
 # dev-mailserver
 
-A modern, lightweight mail server for development and testing purposes – now restructured and updated for Java 17 and beyond.
+A modern, lightweight mail server for development and testing purposes – now restructured and updated for Java 21 and beyond.
 
 This project is based on the original [test-mail-server](https://github.com/eugenehr/test-mail-server) by Eugene Khrustalev, but has been restructured and rebooted with a focus on modern tooling, maintainability, and extensibility. The first commit is the original version.
 
@@ -10,14 +10,14 @@ It is not intended to use it somehow in production, only for testing purpose.
 
 ## ✨ Goals
 
-- **Java 17 migration** with up-to-date dependencies
+- **Java 21 migration** with up-to-date dependencies
 - Designed for test environments, integration testing, and developer workflows
 
 ---
 
 ## 🔧 Tech Stack
 
-- Java 17+
+- Java 21+
 - Maven
 - CI/CD via GitHub Actions
 
